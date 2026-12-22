@@ -1,0 +1,47 @@
+[general]
+name=QMCP
+qgisMinimumVersion=3.40
+qgisMaximumVersion=4.99
+supportsQt6=True
+description=Use QGIS from your AI app. Type "buffer the buildings by 5 m" in Claude, Antigravity, Cursor, VS Code or Codex and it happens on your map. One-click setup, no API key.
+version=0.5.3
+author=Baran Adsuna
+email=baranadsunaa@gmail.com
+about=QMCP connects the AI apps on your computer to QGIS through the Model Context Protocol (MCP).
+
+  How to use it:
+  1. Open QMCP from the toolbar. It lists the AI apps it found on your computer.
+  2. Press Connect next to an app, then restart that app once.
+  3. Ask the app in plain words, for example "select the parcels larger than 1000 m2 and zoom to them". The work happens in your open QGIS project and the results appear as new layers.
+
+  Works with: Claude, Claude Code, Antigravity, Cursor, VS Code (Copilot agent mode), Windsurf, Gemini CLI, Codex and LM Studio.
+
+  What the AI can do: read layers and attributes, column statistics, select by expression, draw, change and delete features, add and calculate columns, join Excel and CSV tables, color rasters, group layers, buffer (meters, with automatic reprojection), run any tool of the Processing Toolbox, color a layer by a column (categories or classes), labels, make a finished map as PDF or PNG (title, legend, scale bar, north arrow), add files and web layers, zoom, style, rename, show or hide layers, and look at a picture of the map.
+
+  Private layers: right-click a layer > Hide from AI apps. AI apps can still use it in tools, but its values and its picture are never shared, and layers made from it are private too.
+
+  Long Processing tools run in the background with a progress bar and a Cancel button, so QGIS stays responsive.
+
+  Undo: every change an AI app makes can be undone, step by step, with the Undo button in QMCP or by telling the AI "undo that".
+
+  Safe by default: the server listens only on your own computer (127.0.0.1) and uses a new secret for every QGIS session. AI apps never get keys, passwords, environment variables or web layer addresses from QMCP. QGIS asks you before a file outside the project folder is opened, a layer is removed, the project is saved, a file or database is written or changed, or anything is loaded from the internet. Running Python code is off unless you switch it on, and then you approve every run. No API key and no account are needed, and nothing extra has to be installed.
+tracker=https://github.com/baranadsuna/qmcp/issues
+repository=https://github.com/baranadsuna/qmcp
+homepage=https://github.com/baranadsuna/qmcp
+category=Web
+icon=icons/icon.png
+tags=ai,privacy,pdf,print layout,map export,undo,field calculator,symbology,labels,artificial intelligence,mcp,model context protocol,llm,assistant,chatbot,agent,natural language,claude,antigravity,gemini,cursor,vscode,copilot,codex,openai,automation,processing,python
+experimental=True
+deprecated=False
+hasProcessingProvider=no
+changelog=0.5.3 Security. Two Processing tools (Advanced Python field calculator, GDAL raster calculator) could run Python code without asking; they now follow the Python switch in Settings, and QGIS shows you the code first. QGIS also asks before extra command line options are passed to GDAL and similar programs. Expressions can no longer write to a database file, and layer names cannot bring environment variables onto an exported map.
+  0.5.2 The full license text (GPL v3) is included and the homepage link points to the source code.
+  0.5.1 QMCP now needs QGIS 3.40 or newer: it uses parts of QGIS that older versions do not have, so some tools could fail there. Internal clean-up: the tool modules no longer import each other in a circle.
+  0.5.0 Join Excel and CSV tables to a layer (join_table; reports what did not match). Color rasters by value, in gray or as a hillshade (style_raster). Group and order layers (arrange_layers). Long Processing tools can run as background jobs that the AI app can check and cancel; AI apps see the progress and their Stop button now stops the tool in QGIS. CSV numbers come in as numbers, and codes such as 01 keep their zero. Connect now also works when Claude from the Microsoft Store keeps its own settings file.
+  0.4.0 Draw and edit: new tools create_layer, add_features, update_features and delete_features, all with undo. Save report: every step an AI app made, with its parameters, as a page on your computer (Activity tab). Security: AI apps can no longer read environment variables, files or personal details through QGIS expressions; keys, passwords, web layer addresses and your home folder are removed from everything an AI app receives; files that usually hold keys are never opened, and QGIS asks before any file outside the project folder is opened.
+  0.3.1 Fixes. Private layers: expressions, SQL, selections and counts can no longer reveal their values. Buffers in meters are now true to size when the layer or project uses Web Mercator (EPSG:3857). QGIS now asks before tools that change existing data directly (e.g. Truncate table, SQL, PostgreSQL export), and before database and network-share addresses. Calculated columns pick a type that fits every value, so decimals are no longer rounded and large whole numbers work. A tool call is never run twice when the connection drops, and closing a second QGIS window no longer disconnects the first.
+  0.3.0 Private layers (right-click a layer > Hide from AI apps; a lock icon marks them; values, statistics and map pictures of private layers are never shared and results made from them are private too). Processing tools now run as QGIS background tasks with progress and Cancel. New export_map tool: a finished PDF/PNG map with title, legend, scale bar, north arrow, CRS and date, also added to the project's layouts.
+  0.2.0 Undo for every change an AI app makes (button in the Activity tab, or ask the AI to undo); new tools: calculate a column with an expression, column statistics, color a layer by a column (categories or graduated classes with color ramps) and labels. Changing a column of a layer stored in a file asks you first.
+  0.1.2 Faster start: the opening logo animation now takes about 1.4 s instead of 2.5 s.
+  0.1.1 Safety: QGIS now asks you before an AI app loads a layer from a web address, runs a tool that connects to the internet (file download, HTTP request, open URL, vector tile download) or writes a file to disk; normal work into temporary layers never asks. The panel now says plainly that what the AI app reads from your layers goes to that app's AI service.
+  0.1.0 First version: MCP server inside QGIS (local only, new token each session), one-click connect and disconnect for Claude, Claude Code, Antigravity, Cursor, VS Code, Windsurf, Gemini CLI, Codex and LM Studio (each app is shown with its own icon, read from the app installed on your computer), 18 QGIS tools including the whole Processing Toolbox, activity list, permission dialog, floating panel in QGIS colours that docks left or right, Q logo intro.

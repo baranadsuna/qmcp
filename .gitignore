@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+releases/
+.env
+.env.*
+*.pem
+*.key
+*.bak
+*.log
+.claude/
