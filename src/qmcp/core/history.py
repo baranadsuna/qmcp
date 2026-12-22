@@ -114,12 +114,10 @@ def style_snapshot(layer):
         style.writeToLayer(lyr)
         lyr.setOpacity(opacity)
         lyr.triggerRepaint()
-        try:
-            from qgis.utils import iface
-            if iface is not None:
-                iface.layerTreeView().refreshLayerSymbology(lid)
-        except Exception:
-            pass
+        from qgis.utils import iface
+        view = iface.layerTreeView() if hasattr(iface, "layerTreeView") else None
+        if view is not None:
+            view.refreshLayerSymbology(lid)
     return restore
 
 

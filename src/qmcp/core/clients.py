@@ -145,8 +145,8 @@ class Client:
                     for path in (sorted(glob.glob(value)) if "*" in value else [value]):
                         if os.path.exists(path):
                             return path
-            except Exception:  # an icon is never worth an error
-                continue
+            except (OSError, ValueError):
+                continue  # an icon is never worth an error
         return None
 
     # status --------------------------------------------------------------
@@ -280,7 +280,6 @@ def _msix_logo(family_prefix):
     if not IS_WIN:
         return None
     import winreg
-    import xml.etree.ElementTree as ET
     base = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages"
     roots = []
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, base) as key:
@@ -303,15 +302,10 @@ def _msix_logo(family_prefix):
             continue
         # The package logo (Properties/Logo) is drawn on its own background;
         # tile logos are often white shapes meant for a coloured tile.
-        tree = ET.parse(manifest)
-        groups = [[], [], []]
-        for el in tree.iter():
-            if el.tag.endswith("}Logo") and el.text:
-                groups[0].append(el.text)
-            if el.attrib.get("Square44x44Logo"):
-                groups[1].append(el.attrib["Square44x44Logo"])
-            if el.attrib.get("Square150x150Logo"):
-                groups[2].append(el.attrib["Square150x150Logo"])
+        # Three file names are all that is needed, so no XML parser is used.
+        text = _read_text(manifest) or ""
+        groups = [re.findall(p, text) for p in (r"<(?:\w+:)?Logo>\s*([^<>]+?)\s*</", r'\bSquare44x44Logo="([^"]+)"',
+                                                r'\bSquare150x150Logo="([^"]+)"')]
         # Best of all: the icon Windows itself draws on light backgrounds.
         light = []
         for rel in groups[1]:

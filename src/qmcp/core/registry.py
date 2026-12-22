@@ -8,7 +8,7 @@ imports this module, so every module can be imported on its own.
 import json
 import traceback
 
-from . import editing, extras, protect, settings, tools
+from . import editing, extras, protect, tools
 from .tools import ToolError, ToolResult
 
 TOOLS = tools.TOOLS + editing.TOOLS + extras.TOOLS
@@ -18,15 +18,13 @@ BY_NAME = {t["name"]: t for t in TOOLS}
 def mcp_tool_list():
     out = []
     for t in TOOLS:
-        if t["name"] == "run_pyqgis" and not settings.allow_python():
-            continue
         item = {"name": t["name"], "title": t["title"], "description": t["description"],
                 "inputSchema": t["inputSchema"]}
         item["annotations"] = {
             "title": t["title"],
             "readOnlyHint": bool(t.get("read_only")),
             "destructiveHint": bool(t.get("destructive")),
-            "openWorldHint": t["name"] in ("add_layer", "run_algorithm", "run_pyqgis"),
+            "openWorldHint": t["name"] in ("add_layer", "run_algorithm"),
         }
         out.append(item)
     return out

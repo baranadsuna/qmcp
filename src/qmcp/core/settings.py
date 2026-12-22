@@ -23,14 +23,6 @@ def set_ask_before_changes(on):
     _set("ask_before_changes", bool(on))
 
 
-def allow_python():
-    return _get("allow_python", False, bool)
-
-
-def set_allow_python(on):
-    _set("allow_python", bool(on))
-
-
 def autostart():
     return _get("autostart", True, bool)
 

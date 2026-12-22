@@ -423,15 +423,9 @@ class QMCPPanel(QWidget):
         self._setting(lay, "Ask before removing or saving",
                       "QGIS asks you before an AI app removes a layer, saves the project or "
                       "changes features in a file.", t_ask)
-        t_py = Toggle(settings.allow_python())
-        t_py.toggled.connect(self._python_toggled)
-        self._setting(lay, "Let AI apps run Python code",
-                      "Advanced. Adds the run_pyqgis tool; you approve every piece of code "
-                      "before it runs. Restart the AI app after changing this.", t_py)
-
         lay.addWidget(_label("Always on: AI apps never get keys, passwords, environment variables or web "
-                             "layer addresses from QMCP, and QGIS asks you before they open a file "
-                             "outside the project folder.", "Muted", wrap=True))
+                             "layer addresses from QMCP, they cannot run code, and QGIS asks you before "
+                             "they open a file outside the project folder.", "Muted", wrap=True))
 
         lay.addSpacing(6)
         lay.addWidget(_label("Look", "Section"))
@@ -482,18 +476,6 @@ class QMCPPanel(QWidget):
             self.server.stop()
         else:
             self.server.start()
-
-    def _python_toggled(self, on):
-        if on:
-            ans = QMessageBox.question(
-                self, "QMCP",
-                "AI apps will be able to ask QGIS to run Python code.\n\n"
-                "QGIS shows you each piece of code and runs it only if you press Allow. "
-                "Switch this on only if you can read the code you approve.")
-            if ans != QMessageBox.StandardButton.Yes:
-                self.sender().setChecked(False)
-                return
-        settings.set_allow_python(on)
 
     def _next_example(self):
         self._example_i = (self._example_i + 1) % len(EXAMPLES)

@@ -69,8 +69,8 @@ class PrivacyMenu:
             action.toggled.connect(self._toggled)
             try:
                 iface.addCustomActionForLayerType(action, "", layer_type, True)
-            except Exception:
-                continue
+            except (AttributeError, TypeError):
+                continue  # this QGIS has no such layer type
             self.actions.append(action)
         self.view.currentLayerChanged.connect(self._sync)
         project = QgsProject.instance()
@@ -109,11 +109,11 @@ class PrivacyMenu:
         if self.indicator is None:
             return
         root = QgsProject.instance().layerTreeRoot()
-        for lid, node in list(self.marked.items()):
+        for node in list(self.marked.values()):
             try:
                 self.view.removeIndicator(node, self.indicator)
-            except Exception:
-                pass
+            except RuntimeError:
+                continue  # the layer is already gone
         self.marked = {}
         for layer in privacy.private_layers():
             node = root.findLayer(layer.id())
@@ -135,13 +135,10 @@ class PrivacyMenu:
         for node in self.marked.values():
             try:
                 self.view.removeIndicator(node, self.indicator)
-            except Exception:
-                pass
+            except RuntimeError:
+                continue
         self.marked = {}
         for a in self.actions:
-            try:
-                self.iface.removeCustomActionForLayerType(a)
-            except Exception:
-                pass
+            self.iface.removeCustomActionForLayerType(a)
             a.deleteLater()
         self.actions = []

@@ -43,8 +43,8 @@ def log(text):
     try:
         sys.stderr.write("[qmcp-bridge] %s\n" % text)
         sys.stderr.flush()
-    except Exception:
-        pass
+    except (OSError, ValueError, AttributeError):
+        return  # the app closed or never opened this channel
 
 
 class Link:

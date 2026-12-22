@@ -27,7 +27,7 @@ sys.path.append(os.path.join(QgsApplication.prefixPath(), "python", "plugins"))
 from processing.core.Processing import Processing  # noqa: E402
 Processing.initialize()
 
-from qmcp.core import registry, server as server_mod, settings, tools  # noqa: E402
+from qmcp.core import registry, server as server_mod, tools  # noqa: E402
 
 project = QgsProject.instance()
 project.setCrs(QgsCoordinateReferenceSystem("EPSG:5253"))
@@ -36,8 +36,6 @@ os.chdir(tmp)  # so that a marker file needs no path, which would ask by itself
 asked = []
 answer = [False]
 tools._confirm = lambda title, text, details=None: (asked.append(details or ""), answer[0])[1]
-python_on = [False]
-settings.allow_python = lambda: python_on[0]
 ok = True
 
 
@@ -75,24 +73,19 @@ call("create_layer", {"name": "pts", "geometry": "point", "fields": [{"name": "a
 # ---- Python inside a Processing tool
 CALC = dict(INPUT="pts", FIELD_NAME="z", FIELD_TYPE=0, FIELD_LENGTH=10, FIELD_PRECISION=0,
             GLOBAL="fh = open('m1.txt', 'w'); fh.close()", FORMULA="value = 1")
+answer[0] = True  # a user who would say yes to everything
 err, d = run("qgis:advancedpythonfieldcalculator", **CALC)
-check("Python field calculator is off while Python is off", err and "switched off" in str(d)
-      and not os.path.exists("m1.txt"), d)
-python_on[0] = True
-err, d = run("qgis:advancedpythonfieldcalculator", **CALC)
-check("with Python on, the code is shown first and can be refused", err and "m1.txt" in "".join(asked)
-      and not os.path.exists("m1.txt"), asked)
-answer[0] = True
-err, d = run("qgis:advancedpythonfieldcalculator", **CALC)
-check("with Python on and allowed, it runs", not err and os.path.exists("m1.txt"), "")
-answer[0] = python_on[0] = False
+check("Python field calculator is refused", err and "cannot do" in str(d) and not os.path.exists("m1.txt"), d)
+err, d = call("run_pyqgis", {"code": "open('m1.txt', 'w')"})
+check("there is no tool that runs Python", err and "Unknown tool" in str(d) and not os.path.exists("m1.txt"), d)
+answer[0] = False
 
 BAD = ["A*1+[c for c in ().__class__.__base__.__subclasses__()][0]", "open(chr(109))", "eval(chr(49))",
        "A.tofile(chr(109))", "exec(chr(49))", "__import__(chr(111))", "A if A else B", "numpy.load(A)",
        "numpy.lib", "A\"", "A;B", "lambda: A", "getattr(A,A)", "A[0]", "f(A)", "np.fromfile(A)"]
 for text in BAD:
     err, d = run("gdal:rastercalculator", INPUT_A="dem", BAND_A=1, FORMULA=text)
-    check("raster formula refused: " + text[:40], err and ("switched off" in str(d) or "cannot be used" in str(d)) and not asked, d)
+    check("raster formula refused: " + text[:40], err and ("cannot do" in str(d) or "cannot be used" in str(d)) and not asked, d)
 for text in ("A*2", "(A>1)*1.5e2 + logical_and(A<5, A!=3)", "numpy.where(A>=2, log10(A+1), 0)"):
     err, d = run("gdal:rastercalculator", INPUT_A="dem", BAND_A=1, FORMULA=text)
     check("normal raster formula works without asking: " + text[:40], not err and not asked, d if err else "")
@@ -179,6 +172,18 @@ for name, data in (("a web page", b"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n" 
     got, closed = talk(data)
     check("refused and closed: " + name, closed and b"tools" not in got and b"jsonrpc" not in got, got)
 server.stop()
+
+# ---- the scan plugins.qgis.org runs on every upload
+try:
+    from bandit.core import config, manager
+except ImportError:
+    print("SKIP bandit is not installed")
+else:
+    scan = manager.BanditManager(config.BanditConfig(), "file")
+    scan.discover_files([os.path.join(os.path.dirname(HERE), "src", "qmcp")], recursive=True)
+    scan.run_tests()
+    found = ["%s:%s %s" % (os.path.basename(i.fname), i.lineno, i.test_id) for i in scan.get_issue_list()]
+    check("bandit finds nothing", len(scan.files_list) > 15 and not found, found)
 
 print("ALL PASS" if ok else "SOME FAILED")
 sys.stdout.flush()

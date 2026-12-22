@@ -7,18 +7,16 @@ a ``ToolResult`` with ready MCP content blocks.
 """
 
 import base64
-import contextlib
-import io
 import math
 import os
 import re
-import traceback
 
 from qgis.core import (
     Qgis,
     QgsApplication,
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
+    QgsCsException,
     QgsExpression,
     QgsFeatureRequest,
     QgsMapLayer,
@@ -135,8 +133,8 @@ def _value(v):
             v = None if v.isNull() else v.value()
         if isinstance(v, (QDate, QDateTime, QTime)):
             return v.toString("yyyy-MM-dd HH:mm:ss") if isinstance(v, QDateTime) else v.toString()
-    except Exception:
-        pass
+    except (AttributeError, TypeError, RuntimeError):
+        return str(v)
     if isinstance(v, (int, float, str, bool)):
         if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
             return None
@@ -148,8 +146,8 @@ def _value(v):
     try:
         if v.isNull():
             return None
-    except Exception:
-        pass
+    except (AttributeError, TypeError, RuntimeError):
+        return str(v)  # not a Qt value
     return str(v)
 
 
@@ -316,7 +314,7 @@ MODIFYING_ALGORITHMS = {
     "native:createattributeindex", "native:createspatialindex",
     "native:definecurrentprojection", "qgis:definecurrentprojection",
     "native:repairshapefile", "native:uploadgpsdata"}
-# Processing tools whose parameters are Python code.
+# Processing tools whose parameters are Python code. AI apps cannot run code.
 PYTHON_ALGORITHMS = {"qgis:advancedpythonfieldcalculator": ("GLOBAL", "FORMULA"),
                      "gdal:rastercalculator": ("FORMULA",)}  # gdal_calc runs its formula as Python
 _FORMULA_WORDS = {"abs", "absolute", "arccos", "arcsin", "arctan", "arctan2", "ceil", "clip", "cos", "deg2rad",
@@ -338,13 +336,9 @@ def _is_plain_formula(text):
 
 
 def _python_in(alg, params):
-    """The Python code a Processing run would execute, as lines for the user."""
-    out = []
-    for name in PYTHON_ALGORITHMS.get(alg.id(), ()):
-        text = str(params.get(name) or "")
-        if text.strip() and not (alg.id() == "gdal:rastercalculator" and _is_plain_formula(text)):
-            out.append("%s:\n%s" % (name, text))
-    return out
+    """True if a Processing run would execute Python code."""
+    texts = [str(params.get(name) or "") for name in PYTHON_ALGORITHMS.get(alg.id(), ())]
+    return any(t.strip() and not (alg.id() == "gdal:rastercalculator" and _is_plain_formula(t)) for t in texts)
 
 
 def _program_options_in(alg, params):
@@ -469,8 +463,8 @@ def _metric_crs_for(layer):
     try:
         tr = QgsCoordinateTransform(layer.crs(), wgs, QgsProject.instance())
         center = tr.transform(center)
-    except Exception:
-        pass
+    except QgsCsException:
+        raise ToolError("The position of '%s' could not be worked out. Check its CRS." % layer.name())
     zone = int((center.x() + 180.0) / 6.0) + 1
     zone = max(1, min(60, zone))
     code = (32600 if center.y() >= 0 else 32700) + zone
@@ -696,10 +690,8 @@ def t_layer_details(args):
         info["fields"] = [{"name": f.name(), "type": f.typeName(), "alias": f.alias() or None}
                           for f in layer.fields()]
         info["editing"] = layer.isEditable()
-        try:
+        if layer.renderer() is not None:  # a table has none
             info["renderer"] = layer.renderer().type()
-        except Exception:
-            pass
     elif isinstance(layer, QgsRasterLayer):
         info["pixel_size"] = [layer.rasterUnitsPerPixelX(), layer.rasterUnitsPerPixelY()]
         info["band_names"] = [layer.bandName(i) for i in range(1, layer.bandCount() + 1)]
@@ -918,12 +910,10 @@ def t_run_algorithm(args):
             params[name] = "TEMPORARY_OUTPUT"
     private = bool(privacy.private_ids_in(params))
     _guard_algorithm(alg, params, private)
-    code = _python_in(alg, params)
-    if code and not settings.allow_python():
-        raise ToolError("This would run Python code, and running Python is switched off. Use another tool "
+    if _python_in(alg, params):
+        raise ToolError("This would run Python code, which AI apps cannot do through QMCP. Use another tool "
                         "(calculate_field, native:rastercalc), or in gdal:rastercalculator only the bands A-Z, "
-                        "numbers and functions such as where, log10 and maximum. The user can switch Python on "
-                        "in QMCP > Settings > 'Let AI apps run Python code'.")
+                        "numbers and functions such as where, log10 and maximum.")
     options = _program_options_in(alg, params)
     urls = _remote_values(params)
     files = []
@@ -936,8 +926,8 @@ def t_run_algorithm(args):
                 and not v.lower().startswith("memory:"):
             files.append(v + ("   (exists: it will be replaced)" if not _remote_values(v) and os.path.exists(v.split("|")[0]) else ""))
     modifies = alg_id in MODIFYING_ALGORITHMS
-    if alg_id in NETWORK_ALGORITHMS or urls or files or modifies or code or options:
-        lines = ["Runs this Python code. Allow it only if you understand it.\n" + c for c in code]
+    if alg_id in NETWORK_ALGORITHMS or urls or files or modifies or options:
+        lines = []
         if options:
             lines.append("Starts another program with these options, written by the AI app:")
             lines += ["  " + o for o in options]
@@ -953,7 +943,7 @@ def t_run_algorithm(args):
         if not _confirm("Allow this QGIS tool?",
                         "An AI app wants to run \u201c%s\u201d. It will:" % alg.displayName(),
                         "\n".join(lines)):
-            return _declined("internet access, code, program options, changing data or writing files")
+            return _declined("internet access, program options, changing data or writing files")
         for name, p in known.items():  # the user just allowed these files
             if p.isDestination() and isinstance(params.get(name), str) and not _remote_values(params[name]):
                 _approved_files.add(_file_key(params[name]))
@@ -1057,8 +1047,8 @@ def t_zoom_to(args):
                                 QgsProject.instance())
     try:
         rect = tr.transformBoundingBox(rect)
-    except Exception:
-        pass
+    except QgsCsException:
+        raise ToolError("'%s' cannot be shown in the CRS of the map. Check the CRS of the layer." % layer.name())
     if rect.width() == 0 and rect.height() == 0:
         c = rect.center()
         rect = QgsRectangle(c.x() - 50, c.y() - 50, c.x() + 50, c.y() + 50)
@@ -1231,34 +1221,6 @@ def t_map_image(args):
         text += ". Not drawn because they are private: " + ", ".join(lyr.name() for lyr in hidden)
     return ToolResult([{"type": "image", "data": b64, "mimeType": "image/png"},
                        {"type": "text", "text": text}])
-
-
-def t_run_pyqgis(args):
-    code = args.get("code") or ""
-    if not code.strip():
-        raise ToolError("code is required")
-    if not settings.allow_python():
-        raise ToolError("Running Python is switched off. The user can switch it on in "
-                        "QMCP > Settings > 'Let AI apps run Python code'.")
-    if not _confirm("Run Python code from an AI app?",
-                    "An AI app wants to run this PyQGIS code in your QGIS. "
-                    "Python can read every file and key on this computer. "
-                    "Run it only if you understand it.", code):
-        return ToolResult([{"type": "text", "text": "The user declined: the code was not run."}], True)
-    import qgis.core as qcore
-    ns = {"iface": _iface(), "QgsProject": QgsProject, "project": QgsProject.instance(),
-          "processing": _processing(), "qgis": __import__("qgis"), "result": None}
-    for name in dir(qcore):
-        if name.startswith("Qgs") or name == "Qgis":
-            ns[name] = getattr(qcore, name)
-    out = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(out):
-            exec(compile(code, "<qmcp>", "exec"), ns)  # noqa: S102 - user approved
-    except Exception:
-        return ToolResult([{"type": "text", "text": "Python error:\n" + traceback.format_exc(limit=6)
-                            + ("\nOutput before the error:\n" + out.getvalue() if out.getvalue() else "")}], True)
-    return {"stdout": out.getvalue()[-8000:], "result": _value(ns.get("result"))}
 
 
 # -------------------------------------------------------------- attributes
@@ -1521,12 +1483,9 @@ def _color_ramp(name, reverse=False):
 def _base_symbol(layer):
     from qgis.core import QgsSymbol
     sym = QgsSymbol.defaultSymbol(layer.geometryType())
-    try:
-        old = layer.renderer().symbol()
-        if old is not None:
-            sym = old.clone()
-    except Exception:
-        pass
+    old = layer.renderer()
+    if hasattr(old, "symbol") and old.symbol() is not None:  # only single symbol styles have one
+        sym = old.symbol().clone()
     return sym
 
 
@@ -1703,12 +1662,9 @@ def _label_item(layout, text, size, bold=False, color="#1F2621"):
 def _visible_extent():
     iface = _iface()
     if iface is not None:
-        try:
-            canvas = iface.mapCanvas()
-            if not canvas.extent().isEmpty():
-                return canvas.extent(), canvas.mapSettings().destinationCrs()
-        except Exception:
-            pass
+        canvas = iface.mapCanvas()
+        if canvas is not None and not canvas.extent().isEmpty():
+            return canvas.extent(), canvas.mapSettings().destinationCrs()
     project = QgsProject.instance()
     crs = project.crs()
     rect = QgsRectangle()
@@ -1721,8 +1677,8 @@ def _visible_extent():
         if lyr.crs() != crs:
             try:
                 ext = QgsCoordinateTransform(lyr.crs(), crs, project).transformBoundingBox(ext)
-            except Exception:
-                continue
+            except QgsCsException:
+                continue  # outside the area of the map's CRS
         rect.combineExtentWith(ext)
     if rect.isEmpty():
         raise ToolError("There is nothing visible to put on a map.")
@@ -2035,12 +1991,6 @@ TOOLS = [
         "inputSchema": _schema({"path": {"type": "string"}}),
     },
     {
-        "name": "run_pyqgis", "handler": t_run_pyqgis, "destructive": True,
-        "title": "Run PyQGIS code",
-        "description": "Run Python code inside QGIS (iface, QgsProject, processing and qgis.core names are ready; print() output and a variable named result come back). Off unless the user switched it on; the user approves every run.",
-        "inputSchema": _schema({"code": {"type": "string"}}, ["code"]),
-    },
-    {
         "name": "calculate_field", "handler": t_calculate_field,
         "title": "Calculate a column",
         "description": "Add a new column or fill an existing one with a QGIS expression, e.g. field 'area_m2' = '$area' or 'height' = '\"floors\" * 3'. $area and $length are in m\u00b2 and m. Memory layers change at once; for layers stored in a file QGIS asks the user first. Can be undone.",
@@ -2109,7 +2059,7 @@ TOOLS = [
     },
     {
         "name": "undo", "handler": t_undo, "title": "Undo",
-        "description": "Undo the last change made through QMCP (new layers, styles, labels, renames, visibility, selection, drawn, changed and deleted features, joins, layer order, calculated columns, removed layers). One step per call; saving the project and Python code cannot be undone.",
+        "description": "Undo the last change made through QMCP (new layers, styles, labels, renames, visibility, selection, drawn, changed and deleted features, joins, layer order, calculated columns, removed layers). One step per call; saving the project cannot be undone.",
         "inputSchema": _schema({}),
     },
 ]

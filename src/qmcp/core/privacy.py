@@ -71,11 +71,8 @@ def private_ids_in(value):
                 walk(x)
         else:
             source = getattr(v, "source", None)  # QgsProcessingFeatureSourceDefinition
-            if source is not None:
-                try:
-                    walk(source.staticValue())
-                except Exception:
-                    pass
+            if hasattr(source, "staticValue"):
+                walk(source.staticValue())
     walk(value)
     return found
 
