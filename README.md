@@ -6,7 +6,7 @@
 
 ## Three steps
 
-1. Install QMCP in QGIS 3.40 or newer (Plugins › Manage and Install Plugins). It is marked experimental, so first switch on *Show also Experimental Plugins* in the Settings tab there. A ZIP file works too: *Install from ZIP*.
+1. Install QMCP in QGIS 3.40 or newer (Plugins › Manage and Install Plugins). A ZIP file works too: *Install from ZIP*.
 2. Click the green **Q** on the toolbar. The panel opens in the middle of QGIS. Drag it to the left or right edge to dock it there.
 3. Press **Connect** next to your AI app, restart that app once, and ask it for something.
 

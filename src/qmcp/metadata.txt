@@ -4,7 +4,7 @@ qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 supportsQt6=True
 description=Use QGIS from your AI app. Type "buffer the buildings by 5 m" in Claude, Antigravity, Cursor, VS Code or Codex and it happens on your map. One-click setup, no API key.
-version=0.5.4
+version=0.5.5
 author=Baran Adsuna
 email=baranadsunaa@gmail.com
 about=QMCP connects the AI apps on your computer to QGIS through the Model Context Protocol (MCP).
@@ -31,10 +31,11 @@ homepage=https://github.com/baranadsuna/qmcp
 category=Web
 icon=icons/icon.png
 tags=ai,privacy,pdf,print layout,map export,undo,field calculator,symbology,labels,artificial intelligence,mcp,model context protocol,llm,assistant,chatbot,agent,natural language,claude,antigravity,gemini,cursor,vscode,copilot,codex,openai,automation,processing,python
-experimental=True
+experimental=False
 deprecated=False
 hasProcessingProvider=no
-changelog=0.5.4 Security. The tool that let AI apps run Python code is gone, also from Processing tools that take Python code. Errors are handled one by one instead of being passed over.
+changelog=0.5.5 QMCP is no longer marked experimental.
+  0.5.4 Security. The tool that let AI apps run Python code is gone, also from Processing tools that take Python code. Errors are handled one by one instead of being passed over.
   0.5.3 Security. Two Processing tools (Advanced Python field calculator, GDAL raster calculator) could run Python code without asking; they now follow the Python switch in Settings, and QGIS shows you the code first. QGIS also asks before extra command line options are passed to GDAL and similar programs. Expressions can no longer write to a database file, and layer names cannot bring environment variables onto an exported map.
   0.5.2 The full license text (GPL v3) is included and the homepage link points to the source code.
   0.5.1 QMCP now needs QGIS 3.40 or newer: it uses parts of QGIS that older versions do not have, so some tools could fail there. Internal clean-up: the tool modules no longer import each other in a circle.
